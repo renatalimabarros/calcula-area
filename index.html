@@ -1,0 +1,994 @@
+<!DOCTYPE html>
+<html lang="pt-BR">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Calcula Área</title>
+<meta name="claude:search" content="Calculadora web para dimensionamento de águas pluviais segundo a NBR 10844: calha, condutor vertical e condutor horizontal. O usuário informa os planos de cobertura com área, inclinação e material, monta a rede de condução e vê as vazões de projeto e os diâmetros resultantes. Interface técnica em tabelas, com painel de parâmetros de chuva, equação IDF e cópia dos resultados para planilha.">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=IBM+Plex+Mono:wght@400;500;600&family=IBM+Plex+Sans+Condensed:wght@600;700&family=IBM+Plex+Sans:wght@400;500;600&display=swap" rel="stylesheet">
+<style>
+/* Painel de parâmetros à esquerda, superfícies e resultados à direita; tudo em tabelas densas de engenharia */
+:root{
+  --bg:#f3f6f8;
+  --surface:#ffffff;
+  --surface-2:#e9eff4;
+  --ink:#152029;
+  --ink-2:#5b6d7c;
+  --line:#d2dce4;
+  --accent:#0b6ea8;
+  --accent-soft:#e0eef7;
+  --ok:#1b7a4c;
+  --warn:#9a5b00;
+  --crit:#b0241d;
+  --sans:'IBM Plex Sans',system-ui,-apple-system,'Segoe UI',sans-serif;
+  --disp:'IBM Plex Sans Condensed','IBM Plex Sans',system-ui,sans-serif;
+  --mono:'IBM Plex Mono',ui-monospace,'SF Mono',Menlo,monospace;
+  color-scheme:light;
+}
+@media (prefers-color-scheme:dark){
+  :root:not([data-theme="light"]){
+    --bg:#111821;
+    --surface:#19222d;
+    --surface-2:#212c38;
+    --ink:#e5edf4;
+    --ink-2:#97a9b8;
+    --line:#2d3946;
+    --accent:#4ea9e0;
+    --accent-soft:#132d3d;
+    --ok:#4ec38b;
+    --warn:#dca33f;
+    --crit:#f0756c;
+    color-scheme:dark;
+  }
+}
+:root[data-theme="dark"]{
+  --bg:#111821;
+  --surface:#19222d;
+  --surface-2:#212c38;
+  --ink:#e5edf4;
+  --ink-2:#97a9b8;
+  --line:#2d3946;
+  --accent:#4ea9e0;
+  --accent-soft:#132d3d;
+  --ok:#4ec38b;
+  --warn:#dca33f;
+  --crit:#f0756c;
+  color-scheme:dark;
+}
+*{box-sizing:border-box}
+html,body{margin:0;padding:0}
+body{
+  background:var(--bg);color:var(--ink);
+  font-family:var(--sans);font-size:15px;line-height:1.5;
+  -webkit-font-smoothing:antialiased;
+}
+h1,h2,h3{font-family:var(--disp);margin:0;text-wrap:balance;letter-spacing:.01em}
+.num{font-family:var(--mono);font-variant-numeric:tabular-nums}
+
+header.top{
+  border-bottom:1px solid var(--line);background:var(--surface);
+  padding:14px 20px;display:flex;align-items:baseline;gap:14px;flex-wrap:wrap;
+}
+header.top h1{font-size:22px;font-weight:700;letter-spacing:.02em}
+header.top .sub{color:var(--ink-2);font-size:13px}
+header.top .spacer{flex:1 1 auto}
+
+.wrap{max-width:1420px;margin:0 auto;padding:18px 16px 60px}
+
+.tiles{display:grid;grid-template-columns:repeat(auto-fit,minmax(150px,1fr));gap:10px;margin-bottom:18px}
+.tile{background:var(--surface);border:1px solid var(--line);border-radius:3px;padding:10px 12px;border-left:3px solid var(--accent)}
+.tile .k{font-size:11px;text-transform:uppercase;letter-spacing:.07em;color:var(--ink-2)}
+.tile .v{font-family:var(--mono);font-size:21px;font-weight:600;line-height:1.25;margin-top:2px}
+.tile .u{font-size:12px;color:var(--ink-2);font-family:var(--sans)}
+
+.cols{display:grid;grid-template-columns:320px minmax(0,1fr);gap:18px;align-items:start}
+@media (max-width:1000px){.cols{grid-template-columns:1fr}}
+
+.card{background:var(--surface);border:1px solid var(--line);border-radius:3px;margin-bottom:16px;overflow:hidden}
+.card>h2{
+  font-size:13px;text-transform:uppercase;letter-spacing:.08em;font-weight:700;
+  padding:9px 12px;background:var(--surface-2);border-bottom:1px solid var(--line);
+  display:flex;align-items:center;gap:8px;
+}
+.card>h2 .tag{font-family:var(--sans);font-size:10.5px;letter-spacing:.04em;text-transform:none;color:var(--ink-2);font-weight:500;margin-left:auto}
+.card .body{padding:12px}
+
+label.f{display:block;margin-bottom:9px}
+label.f span{display:block;font-size:11.5px;color:var(--ink-2);margin-bottom:3px;letter-spacing:.02em}
+input[type=text],input[type=number],select{
+  width:100%;padding:6px 8px;border:1px solid var(--line);border-radius:2px;
+  background:var(--bg);color:var(--ink);font-family:var(--mono);font-size:13.5px;
+}
+select{font-family:var(--sans)}
+input:focus,select:focus,button:focus-visible{outline:2px solid var(--accent);outline-offset:1px}
+.row2{display:grid;grid-template-columns:1fr 1fr;gap:9px}
+.row3{display:grid;grid-template-columns:1fr 1fr 1fr;gap:9px}
+
+.chk{display:flex;align-items:center;gap:7px;font-size:13px;margin:7px 0;cursor:pointer}
+.chk input{width:15px;height:15px;accent-color:var(--accent);margin:0}
+
+button{
+  font-family:var(--sans);font-size:13px;font-weight:500;cursor:pointer;
+  border:1px solid var(--line);background:var(--surface);color:var(--ink);
+  border-radius:2px;padding:6px 11px;
+}
+button:hover{background:var(--surface-2)}
+button.primary{background:var(--accent);border-color:var(--accent);color:#fff}
+button.primary:hover{filter:brightness(1.08)}
+button.mini{padding:3px 7px;font-size:12px;line-height:1.3}
+.btns{display:flex;gap:8px;flex-wrap:wrap}
+
+.tblwrap{overflow-x:auto}
+table{border-collapse:collapse;width:100%;font-size:13px}
+th,td{border-bottom:1px solid var(--line);padding:6px 8px;text-align:left;vertical-align:middle}
+thead th{
+  background:var(--surface-2);font-size:10.5px;text-transform:uppercase;
+  letter-spacing:.06em;color:var(--ink-2);font-weight:600;white-space:nowrap;
+}
+td.n,th.n{text-align:right;font-family:var(--mono);font-variant-numeric:tabular-nums;white-space:nowrap}
+tbody tr:last-child td{border-bottom:none}
+table input,table select{padding:4px 6px;font-size:13px;min-width:62px}
+table input.w{min-width:46px;width:70px}
+td .id{font-family:var(--mono);font-weight:600;white-space:nowrap}
+table input.w{min-width:46px;width:82px}
+table select{max-width:190px}
+
+.pill{display:inline-block;font-size:11px;padding:1px 7px;border-radius:9px;border:1px solid;font-weight:500;white-space:nowrap}
+.pill.ok{color:var(--ok);border-color:var(--ok);background:transparent}
+.pill.warn{color:var(--warn);border-color:var(--warn)}
+.pill.crit{color:var(--crit);border-color:var(--crit)}
+.pill.flat{color:var(--ink-2);border-color:var(--line);background:var(--surface-2)}
+
+.chips{display:flex;flex-wrap:wrap;gap:4px;align-items:center}
+.chip{display:inline-flex;align-items:center;gap:4px;background:var(--accent-soft);border:1px solid var(--line);border-radius:2px;padding:1px 4px 1px 6px;font-size:12px}
+.chip .cid{font-family:var(--mono);font-weight:600}
+.chip input{width:44px;min-width:0;padding:1px 3px;font-size:11.5px;text-align:right}
+.chip button{border:none;background:none;padding:0 2px;color:var(--ink-2);font-size:14px;line-height:1}
+.chip button:hover{color:var(--crit);background:none}
+
+.empty{color:var(--ink-2);font-size:13px;padding:10px 12px;font-style:italic}
+.note{font-size:12.5px;color:var(--ink-2);line-height:1.5}
+.note b{color:var(--ink);font-weight:600}
+.note ul{margin:6px 0 0;padding-left:17px}
+.note li{margin-bottom:5px}
+.eq{font-family:var(--mono);font-size:12.5px;background:var(--surface-2);border:1px solid var(--line);padding:5px 8px;border-radius:2px;display:block;margin:5px 0;overflow-x:auto;white-space:nowrap}
+.obs{font-size:11.5px;color:var(--ink-2)}
+.flash{position:fixed;left:50%;bottom:22px;transform:translateX(-50%);background:var(--ink);color:var(--bg);padding:8px 16px;border-radius:3px;font-size:13px;opacity:0;pointer-events:none;transition:opacity .18s}
+.flash.on{opacity:1}
+@media (prefers-reduced-motion:reduce){.flash{transition:none}}
+details.det summary{cursor:pointer;padding:8px 12px;font-size:12.5px;color:var(--ink-2);user-select:none}
+details.det[open] summary{border-bottom:1px solid var(--line)}
+footer.fin{margin-top:26px;padding-top:14px;border-top:1px solid var(--line);font-size:12px;color:var(--ink-2)}
+</style>
+</head>
+<body>
+
+<header class="top">
+  <h1>Calcula Área</h1>
+  <span class="sub">Dimensionamento dos elementos de coleta &middot; NBR 10844</span>
+  <span class="spacer"></span>
+  <div class="btns">
+    <button id="btnExemplo" class="mini">Restaurar exemplo</button>
+    <button id="btnLimpar" class="mini">Limpar tudo</button>
+  </div>
+</header>
+
+<div class="wrap">
+
+  <div class="tiles" id="tiles"></div>
+
+  <div class="cols">
+
+    <!-- ================= COLUNA ESQUERDA ================= -->
+    <div>
+      <section class="card">
+        <h2>Parâmetros de chuva <span class="tag">itens 5.1.2 e 5.1.3</span></h2>
+        <div class="body">
+          <label class="f"><span>Localidade</span>
+            <select id="cidade">
+              <option value="goiania">Goiânia (equação local)</option>
+              <option value="generica">Outra cidade (equação genérica)</option>
+            </select>
+          </label>
+          <div class="row2">
+            <label class="f"><span>T (anos)</span><input type="number" id="T" step="1" min="1"></label>
+            <label class="f"><span>t (min)</span><input type="number" id="t" step="1" min="1"></label>
+          </div>
+          <div id="boxGenerica" style="display:none">
+            <div class="row2">
+              <label class="f"><span>a</span><input type="number" id="pa" step="0.1"></label>
+              <label class="f"><span>b</span><input type="number" id="pb" step="0.0001"></label>
+            </div>
+            <div class="row2">
+              <label class="f"><span>c</span><input type="number" id="pc" step="0.1"></label>
+              <label class="f"><span>d</span><input type="number" id="pd" step="0.0001"></label>
+            </div>
+          </div>
+          <label class="chk"><input type="checkbox" id="manual"> Informar intensidade manualmente</label>
+          <label class="f" id="boxManual" style="display:none"><span>i manual (mm/h)</span><input type="number" id="iManual" step="0.01"></label>
+          <code class="eq" id="eqTxt"></code>
+          <div class="note" id="iTxt"></div>
+        </div>
+      </section>
+
+      <section class="card">
+        <h2>Chuva inclinada <span class="tag">item 5.1.5</span></h2>
+        <div class="body">
+          <label class="chk"><input type="checkbox" id="vento"> Considerar ação do vento</label>
+          <div id="boxAng">
+            <div class="row3">
+              <label class="f"><span>&alpha;&#8321; (&deg;)</span><input type="number" id="a1" step="0.1"></label>
+              <label class="f"><span>&alpha;&#8322; (&deg;)</span><input type="number" id="a2" step="0.1"></label>
+              <label class="f"><span>&alpha;&#8323; (&deg;)</span><input type="number" id="a3" step="0.1"></label>
+            </div>
+            <label class="chk"><input type="checkbox" id="u1"> Usar &alpha;&#8321;</label>
+            <label class="chk"><input type="checkbox" id="u2"> Usar &alpha;&#8322;</label>
+            <label class="chk"><input type="checkbox" id="u3"> Usar &alpha;&#8323;</label>
+            <button id="btnNbr" class="mini">Valores da NBR (0&deg;, +63,4&deg;, &minus;63,4&deg;)</button>
+          </div>
+        </div>
+      </section>
+
+      <section class="card">
+        <h2>Condução <span class="tag">Tabela 2 e itens 5.5.2, 5.7.1</span></h2>
+        <div class="body">
+          <label class="f"><span>Material da calha</span>
+            <select id="matCalha"></select>
+          </label>
+          <label class="f"><span>Material da tubulação</span>
+            <select id="matTubo"></select>
+          </label>
+          <div class="row2">
+            <label class="f"><span>Declividade (%)</span><input type="number" id="decl" step="0.1" min="0.1"></label>
+            <label class="f"><span>Altura útil da calha (cm)</span><input type="number" id="hcalha" step="0.5" min="1"></label>
+          </div>
+        </div>
+      </section>
+
+      <section class="card">
+        <h2>Vazão de projeto</h2>
+        <div class="body">
+          <label class="chk"><input type="checkbox" id="aplicarC"> Aplicar coeficiente de escoamento C</label>
+          <div class="note">
+            O item 5.3.1 calcula a vazão de projeto como <b>Q = i &middot; A / 60</b>, sem coeficiente.
+            Com a opção ligada, o cálculo passa a <b>Q = i &middot; A &middot; C / 60</b>, como nas planilhas dos estudos de caso.
+            No fibrocimento a diferença é de 20%.
+          </div>
+        </div>
+      </section>
+    </div>
+
+    <!-- ================= COLUNA DIREITA ================= -->
+    <div>
+
+      <section class="card">
+        <h2>Superfícies de cobertura <span class="tag">área em projeção horizontal</span></h2>
+        <div class="tblwrap">
+          <table id="tTelhados">
+            <thead><tr>
+              <th>ID</th><th class="n">Área (m²)</th><th>Inclinação</th><th>Material</th><th class="n">C</th>
+              <th class="n">f crítico</th><th>Caso</th><th class="n">Q (L/min)</th><th></th>
+            </tr></thead>
+            <tbody></tbody>
+          </table>
+        </div>
+        <div class="body" style="border-top:1px solid var(--line)">
+          <button id="addTelhado" class="primary mini">+ Plano de cobertura</button>
+        </div>
+      </section>
+
+      <section class="card">
+        <h2>Fachadas <span class="tag">f = sen &alpha;, simplificação assumida</span></h2>
+        <div class="tblwrap">
+          <table id="tFachadas">
+            <thead><tr>
+              <th>ID</th><th class="n">Largura (m)</th><th class="n">Altura (m)</th><th>Material</th><th class="n">C</th>
+              <th class="n">f</th><th class="n">Q (L/min)</th><th></th>
+            </tr></thead>
+            <tbody></tbody>
+          </table>
+        </div>
+        <div class="body" style="border-top:1px solid var(--line)">
+          <button id="addFachada" class="mini">+ Fachada</button>
+        </div>
+      </section>
+
+      <section class="card">
+        <h2>Elementos de condução</h2>
+        <div class="tblwrap">
+          <table id="tElementos">
+            <thead><tr>
+              <th>ID</th><th>Tipo</th><th>Recebe de</th><th class="n">Parâmetro</th>
+              <th class="n">Q acum. (L/min)</th><th>Dimensão</th><th>Verificação</th><th></th>
+            </tr></thead>
+            <tbody></tbody>
+          </table>
+        </div>
+        <div class="body" style="border-top:1px solid var(--line)">
+          <div class="btns">
+            <button id="addCalha" class="primary mini">+ Calha</button>
+            <button id="addCV" class="mini">+ Condutor vertical</button>
+            <button id="addCH" class="mini">+ Condutor horizontal</button>
+          </div>
+        </div>
+      </section>
+
+      <section class="card">
+        <h2>Resultados</h2>
+        <div class="body">
+          <div class="btns">
+            <button id="copyRes" class="primary mini">Copiar resultados para planilha</button>
+            <button id="copyMem" class="mini">Copiar memorial de cálculo</button>
+          </div>
+          <div class="note" style="margin-top:9px">Cola direto em Excel ou Google Sheets, uma coluna por campo.</div>
+        </div>
+        <details class="det">
+          <summary>Cenários de chuva avaliados, incluindo os não determinantes</summary>
+          <div class="tblwrap">
+            <table id="tCenarios">
+              <thead><tr>
+                <th>Superfície</th><th>Tipo</th><th class="n">&alpha; (&deg;)</th><th>Sentido</th>
+                <th class="n">Fator f</th><th class="n">Área equiv. (m²)</th><th class="n">Q (L/min)</th><th></th>
+              </tr></thead>
+              <tbody></tbody>
+            </table>
+          </div>
+        </details>
+      </section>
+
+      <section class="card">
+        <h2>Base normativa adotada</h2>
+        <div class="body note">
+          <ul>
+            <li><b>Intensidade.</b> Para Goiânia, i = 903,0 &middot; T<sup>0,1970</sup> / (t + 13,8)<sup>0,7682</sup>. Com T = 25 anos e t = 5 min resulta 178,76 mm/h. A Tabela 5 da norma indica 192 mm/h para a cidade no mesmo tempo de retorno.</li>
+            <li><b>Chuva inclinada.</b> f = cos |&alpha; &#8723; &beta;| / (cos &alpha; &middot; cos &beta;), avaliada nos dois sentidos para cada ângulo ativo. Adota-se o caso mais desfavorável.</li>
+            <li><b>Calhas.</b> Manning-Strickler, seção retangular plena, sem borda livre. Não se aplica o coeficiente de majoração da Tabela 1 para saída a menos de 4 m de mudança de direção.</li>
+            <li><b>Condutor vertical.</b> A norma não tabela capacidades: o item 5.6.4 remete aos ábacos da Figura 3. Nas vazões correntes em residências a vertical de Q não intercepta as curvas de H e L, e prevalece o diâmetro interno mínimo de 70 mm do item 5.6.3, atendido pelo DN 75. Acima de 1.000 L/min a página sinaliza consulta ao ábaco.</li>
+            <li><b>Condutor horizontal.</b> Manning com lâmina a dois terços do diâmetro, conforme o item 5.7.2: D = [Q &middot; n / (0,2443 &middot; S<sup>0,5</sup>)]<sup>3/8</sup>. A formulação reproduz a Tabela 4 da norma com desvio máximo de 0,9%.</li>
+          </ul>
+        </div>
+      </section>
+
+      <footer class="fin">
+        Calcula Área, versão web do programa desenvolvido por Renata Lima Barros como produto técnico-científico da tese sobre SPAAP em residências unifamiliares de Goiânia.
+        Os dados ficam apenas neste navegador.
+      </footer>
+
+    </div>
+  </div>
+</div>
+
+<div class="flash" id="flash"></div>
+
+<script>
+"use strict";
+
+/* ============ dados normativos ============ */
+var MANNING = [
+  {k:"0.011", n:0.011, lbl:"Plástico, fibrocimento, aço, metais não-ferrosos (n = 0,011)"},
+  {k:"0.012", n:0.012, lbl:"Ferro fundido, concreto alisado, alvenaria revestida (n = 0,012)"},
+  {k:"0.013", n:0.013, lbl:"Cerâmica, concreto não alisado (n = 0,013)"},
+  {k:"0.015", n:0.015, lbl:"Alvenaria de tijolos não revestida (n = 0,015)"}
+];
+var C_TELHA = {"Fibrocimento":0.80,"Cerâmica":0.85,"Metálica":0.90,"Laje impermeabilizada":0.90,"Outro":0.80};
+var C_FACH  = {"Reboco":0.80,"Cerâmica":0.90,"Vidro":0.90,"Concreto":0.90,"Outro":0.80};
+var DN_COM  = [50,75,100,125,150,200,250,300];
+var K23     = 0.24427;   // Manning, lâmina a 2/3 do diâmetro (NBR 10844, 5.7.2)
+var DN_MIN_CV = 70;      // diâmetro interno mínimo do condutor vertical (5.6.3)
+var Q_ABACO = 1000;      // acima disso, consultar os ábacos da Figura 3
+
+/* ============ estado ============ */
+var S, seqT, seqF, seqE;
+
+function exemplo(){
+  return {
+    cidade:"goiania", T:25, t:5, manual:false, iManual:0,
+    a:1500, b:0.2, c:20, d:0.8,
+    vento:true, angs:[{v:0,on:true},{v:63.4,on:true},{v:-63.4,on:true}],
+    matCalha:"0.011", matTubo:"0.011", decl:0.5, hcalha:8, aplicarC:true,
+    telhados:[{id:"T-01", area:205.97, incl:0, mat:"Fibrocimento", C:0.80}],
+    fachadas:[],
+    elementos:[
+      {id:"CA-01", tipo:"Calha", fontes:[{src:"T-01", pct:100}], decl:0.5, altura:0},
+      {id:"CV-01", tipo:"Condutor Vertical", fontes:[{src:"CA-01", pct:100}], decl:0.5, altura:3},
+      {id:"CH-01", tipo:"Condutor Horizontal", fontes:[{src:"CV-01", pct:100}], decl:0.5, altura:0}
+    ]
+  };
+}
+function vazio(){
+  var e = exemplo();
+  e.telhados = []; e.fachadas = []; e.elementos = [];
+  return e;
+}
+function resequence(){
+  seqT = seqF = seqE = 0;
+  S.telhados.forEach(function(x){ var m=/(\d+)$/.exec(x.id); if(m) seqT=Math.max(seqT,+m[1]); });
+  S.fachadas.forEach(function(x){ var m=/(\d+)$/.exec(x.id); if(m) seqF=Math.max(seqF,+m[1]); });
+  S.elementos.forEach(function(x){ var m=/(\d+)$/.exec(x.id); if(m) seqE=Math.max(seqE,+m[1]); });
+}
+
+/* ============ persistência ============ */
+var LSKEY = "calcula-area-v1";
+function salvar(){ try{ localStorage.setItem(LSKEY, JSON.stringify(S)); }catch(e){} }
+function carregar(){
+  try{
+    var raw = localStorage.getItem(LSKEY);
+    if(raw){ var o = JSON.parse(raw); if(o && o.telhados && o.elementos) return o; }
+  }catch(e){}
+  return exemplo();
+}
+
+/* ============ cálculo ============ */
+function intensidade(){
+  if(S.manual && S.iManual > 0) return S.iManual;
+  if(S.cidade === "goiania"){
+    if(S.T <= 0 || S.t + 13.8 <= 0) return 0;
+    return (903.0 * Math.pow(S.T, 0.1970)) / Math.pow(S.t + 13.8, 0.7682);
+  }
+  if(S.T <= 0 || S.t + S.c <= 0) return 0;
+  return (S.a * Math.pow(S.T, S.b)) / Math.pow(S.t + S.c, S.d);
+}
+function angulosAtivos(){
+  var r = S.angs.filter(function(a){ return a.on; }).map(function(a){ return a.v; });
+  return r.length ? r : [0];
+}
+function fatorTelhado(alpha, beta, sentido){
+  var a = Math.abs(alpha) * Math.PI/180, b = beta * Math.PI/180;
+  var d = Math.abs(sentido === "contra" ? (a - b) : (a + b));
+  var ca = Math.max(Math.cos(a), 1e-6), cb = Math.max(Math.cos(b), 1e-6);
+  return Math.max(Math.cos(d), 0) / (ca * cb);
+}
+function cenariosTelhado(i, area, C, beta){
+  var base = i * area * (S.aplicarC ? C : 1); // L/h
+  if(!S.vento){
+    var u = {alpha:0, sentido:"—", f:1, aeq:area, Q:base/60};
+    return {pior:u, todos:[u]};
+  }
+  var out = [];
+  angulosAtivos().forEach(function(al){
+    ["contra","a favor"].forEach(function(sent){
+      var f = fatorTelhado(al, beta, sent === "contra" ? "contra" : "favor");
+      out.push({alpha:al, sentido:sent, f:f, aeq:area*f, Q:base*f/60});
+    });
+  });
+  var pior = out.reduce(function(m,x){ return x.Q > m.Q ? x : m; }, out[0]);
+  return {pior:pior, todos:out};
+}
+function cenariosFachada(i, area, C){
+  var base = i * area * (S.aplicarC ? C : 1);
+  if(!S.vento){
+    var u = {alpha:0, sentido:"—", f:1, aeq:area, Q:base/60};
+    return {pior:u, todos:[u]};
+  }
+  var out = angulosAtivos().map(function(al){
+    var f = Math.max(Math.sin(Math.abs(al)*Math.PI/180), 0);
+    return {alpha:al, sentido:"—", f:f, aeq:area*f, Q:base*f/60};
+  });
+  var pior = out.reduce(function(m,x){ return x.Q > m.Q ? x : m; }, out[0]);
+  return {pior:pior, todos:out};
+}
+function larguraCalhaCm(Q_m3s, h_m, Sdecl, n){
+  if(!(Q_m3s > 0 && h_m > 0 && Sdecl > 0 && n > 0)) return 0;
+  for(var b = 0.01; b <= 2.0; b += 0.001){
+    var A = b*h_m, P = b + 2*h_m, R = A/P;
+    if((1/n) * A * Math.pow(R, 2/3) * Math.sqrt(Sdecl) >= Q_m3s) return b*100;
+  }
+  return 200;
+}
+function dnComercial(d_mm){
+  for(var k=0;k<DN_COM.length;k++){ if(d_mm <= DN_COM[k]) return DN_COM[k]; }
+  return DN_COM[DN_COM.length-1];
+}
+function nDe(key){
+  var r = MANNING.filter(function(m){ return m.k === key; })[0];
+  return r ? r.n : 0.011;
+}
+
+function calcular(){
+  var i = intensidade();
+  var res = {i:i, telhados:[], fachadas:[], elementos:[], cenarios:[]};
+
+  S.telhados.forEach(function(t){
+    var r = cenariosTelhado(i, +t.area||0, +t.C||0, +t.incl||0);
+    res.telhados.push({ref:t, pior:r.pior});
+    r.todos.forEach(function(c){ res.cenarios.push({id:t.id, tipo:"Cobertura", c:c, crit:(c===r.pior)}); });
+  });
+  S.fachadas.forEach(function(f){
+    var area = (+f.larg||0) * (+f.alt||0);
+    var r = cenariosFachada(i, area, +f.C||0);
+    res.fachadas.push({ref:f, area:area, pior:r.pior});
+    r.todos.forEach(function(c){ res.cenarios.push({id:f.id, tipo:"Fachada", c:c, crit:(c===r.pior)}); });
+  });
+
+  // acúmulo de vazões em cadeia
+  var vaz = {};
+  res.telhados.forEach(function(x){ vaz[x.ref.id] = x.pior.Q; });
+  res.fachadas.forEach(function(x){ vaz[x.ref.id] = x.pior.Q; });
+
+  var pend = S.elementos.slice(), guarda = 0;
+  var acum = {};
+  while(pend.length && guarda <= S.elementos.length + 1){
+    var resto = [];
+    pend.forEach(function(el){
+      var tot = 0, ok = true;
+      el.fontes.forEach(function(f){
+        if(vaz[f.src] !== undefined) tot += vaz[f.src] * ((+f.pct||0)/100);
+        else ok = false;
+      });
+      if(ok){ acum[el.id] = tot; vaz[el.id] = tot; }
+      else resto.push(el);
+    });
+    if(!resto.length || resto.length === pend.length) break;
+    pend = resto; guarda++;
+  }
+
+  var nC = nDe(S.matCalha), nT = nDe(S.matTubo);
+  var Sd = (+S.decl||0)/100, hm = (+S.hcalha||0)/100;
+
+  S.elementos.forEach(function(el){
+    var Q = acum[el.id];
+    var linha = {ref:el, Q:(Q===undefined?null:Q), dim:"—", verif:"", classe:"flat", obs:""};
+    if(Q === undefined){
+      linha.verif = "Fonte não resolvida"; linha.classe = "crit";
+    } else if(el.tipo === "Calha"){
+      var b = larguraCalhaCm(Q/60000, hm, Sd, nC);
+      linha.dim = vg(b,1) + " × " + vg(S.hcalha,1) + " cm";
+      if(b >= 200){ linha.verif = "Fora de faixa"; linha.classe = "crit"; }
+      else { linha.verif = "OK"; linha.classe = "ok"; }
+      linha.obs = "S = " + vg(S.decl,1) + "%";
+    } else if(el.tipo === "Condutor Vertical"){
+      var dn = dnComercial(DN_MIN_CV);
+      linha.dim = "DN " + dn;
+      if(Q > Q_ABACO){ linha.verif = "Verificar ábaco"; linha.classe = "warn"; }
+      else { linha.verif = "Mínimo 5.6.3"; linha.classe = "ok"; }
+      linha.obs = "h = " + vg(+el.altura||0,2) + " m";
+    } else {
+      var sd = (+el.decl||0)/100;
+      if(sd > 0 && Q > 0){
+        var D = Math.pow((Q/60000 * nT) / (K23 * Math.sqrt(sd)), 3/8) * 1000;
+        linha.dim = "DN " + dnComercial(D);
+        linha.verif = "OK";
+        linha.classe = "ok";
+        linha.obs = "D calc. = " + vg(D,1) + " mm · S = " + vg(el.decl,1) + "%";
+      } else { linha.verif = "S ou Q inválido"; linha.classe = "crit"; }
+    }
+    res.elementos.push(linha);
+  });
+  return res;
+}
+
+/* ============ utilidades ============ */
+function el(tag, attrs, kids){
+  var e = document.createElement(tag);
+  if(attrs) Object.keys(attrs).forEach(function(k){
+    if(k === "class") e.className = attrs[k];
+    else if(k === "html") e.innerHTML = attrs[k];
+    else if(k === "text") e.textContent = attrs[k];
+    else e.setAttribute(k, attrs[k]);
+  });
+  (kids||[]).forEach(function(k){ if(k) e.appendChild(k); });
+  return e;
+}
+function vg(x, casas){ return (+x).toFixed(casas===undefined?1:casas).replace(".",","); }
+function f2(x){ return (x===null||x===undefined||isNaN(x)) ? "—" : x.toLocaleString("pt-BR",{minimumFractionDigits:2,maximumFractionDigits:2}); }
+function f3(x){ return (x===null||x===undefined||isNaN(x)) ? "—" : x.toLocaleString("pt-BR",{minimumFractionDigits:3,maximumFractionDigits:3}); }
+var flashT;
+function flash(msg){
+  var f = document.getElementById("flash");
+  f.textContent = msg; f.classList.add("on");
+  clearTimeout(flashT); flashT = setTimeout(function(){ f.classList.remove("on"); }, 1800);
+}
+function copiar(txt, msg){
+  function fallback(){
+    var ta = document.createElement("textarea");
+    ta.value = txt; ta.style.position="fixed"; ta.style.opacity="0";
+    document.body.appendChild(ta); ta.select();
+    try{ document.execCommand("copy"); flash(msg); }
+    catch(e){ flash("Não foi possível copiar neste navegador"); }
+    document.body.removeChild(ta);
+  }
+  if(navigator.clipboard && navigator.clipboard.writeText){
+    navigator.clipboard.writeText(txt).then(function(){ flash(msg); }, fallback);
+  } else fallback();
+}
+
+/* ============ render ============ */
+function render(){
+  var R = calcular();
+  renderTiles(R);
+  renderTelhados(R);
+  renderFachadas(R);
+  renderElementos(R);
+  renderCenarios(R);
+  renderEquacao(R);
+  window.__R = R;
+  salvar();
+}
+
+function renderEquacao(R){
+  var eq = S.cidade === "goiania"
+    ? "i = 903,0 · T^0,1970 / (t + 13,8)^0,7682"
+    : "i = (a · T^b) / (t + c)^d";
+  document.getElementById("eqTxt").textContent = eq;
+  var txt = S.manual && S.iManual > 0
+    ? "i adotada (manual) = " + f2(R.i) + " mm/h. Calculada pela equação: " + f2(intensidadeCalculada()) + " mm/h."
+    : "i calculada = " + f2(R.i) + " mm/h, para T = " + S.T + " anos e t = " + S.t + " min.";
+  document.getElementById("iTxt").textContent = txt;
+}
+function intensidadeCalculada(){
+  var m = S.manual; S.manual = false;
+  var v = intensidade(); S.manual = m; return v;
+}
+
+function renderTiles(R){
+  var areaT = S.telhados.reduce(function(s,t){ return s + (+t.area||0); }, 0);
+  var qT = R.telhados.reduce(function(s,x){ return s + x.pior.Q; }, 0);
+  var qF = R.fachadas.reduce(function(s,x){ return s + x.pior.Q; }, 0);
+  var dados = [
+    ["Intensidade de projeto", f2(R.i), "mm/h"],
+    ["Área de cobertura", f2(areaT), "m² em projeção"],
+    ["Vazão total da cobertura", f2(qT), "L/min"],
+    ["Vazão das fachadas", f2(qF), "L/min"],
+    ["Elementos lançados", String(S.elementos.length), S.elementos.length === 1 ? "elemento" : "elementos"]
+  ];
+  var box = document.getElementById("tiles");
+  box.innerHTML = "";
+  dados.forEach(function(d){
+    box.appendChild(el("div",{class:"tile"},[
+      el("div",{class:"k",text:d[0]}),
+      el("div",{class:"v",text:d[1]},[el("span",{class:"u",text:" "+d[2]})])
+    ]));
+  });
+}
+
+function inputNum(val, step, cb, cls){
+  var i = el("input",{type:"number",step:step||"0.01",value:val});
+  if(cls) i.className = cls;
+  i.addEventListener("change", function(){ cb(parseFloat(i.value)); });
+  return i;
+}
+function selectDe(obj, val, cb){
+  var s = el("select");
+  Object.keys(obj).forEach(function(k){
+    var o = el("option",{value:k,text:k});
+    if(k === val) o.selected = true;
+    s.appendChild(o);
+  });
+  s.addEventListener("change", function(){ cb(s.value); });
+  return s;
+}
+
+function renderTelhados(R){
+  var tb = document.querySelector("#tTelhados tbody");
+  tb.innerHTML = "";
+  if(!S.telhados.length){
+    tb.appendChild(el("tr",{},[el("td",{colspan:"9",class:"empty",text:"Nenhum plano de cobertura lançado."})]));
+    return;
+  }
+  R.telhados.forEach(function(x, idx){
+    var t = x.ref, p = x.pior;
+    var tdMat = el("td",{},[selectDe(C_TELHA, t.mat, function(v){ t.mat = v; t.C = C_TELHA[v]; render(); })]);
+    var tr = el("tr",{},[
+      el("td",{},[el("span",{class:"id",text:t.id})]),
+      el("td",{class:"n"},[inputNum(t.area,"0.01",function(v){ t.area = v||0; render(); },"w")]),
+      el("td",{class:"n"},[inputNum(t.incl,"0.1",function(v){ t.incl = v||0; render(); },"w"),
+                           el("span",{class:"obs",text:" °"})]),
+      tdMat,
+      el("td",{class:"n"},[inputNum(t.C,"0.01",function(v){ t.C = v||0; render(); },"w")]),
+      el("td",{class:"n",text:f3(p.f)}),
+      el("td",{},[el("span",{class:"pill flat",text:S.vento ? (p.alpha.toFixed(1).replace(".",",")+"° "+p.sentido) : "chuva vertical"})]),
+      el("td",{class:"n",text:f2(p.Q)}),
+      el("td",{},[btnDel(function(){ S.telhados.splice(idx,1); render(); })])
+    ]);
+    tb.appendChild(tr);
+  });
+}
+
+function renderFachadas(R){
+  var tb = document.querySelector("#tFachadas tbody");
+  tb.innerHTML = "";
+  if(!S.fachadas.length){
+    tb.appendChild(el("tr",{},[el("td",{colspan:"8",class:"empty",text:"Nenhuma fachada lançada. O módulo é opcional."})]));
+    return;
+  }
+  R.fachadas.forEach(function(x, idx){
+    var f = x.ref, p = x.pior;
+    tb.appendChild(el("tr",{},[
+      el("td",{},[el("span",{class:"id",text:f.id})]),
+      el("td",{class:"n"},[inputNum(f.larg,"0.01",function(v){ f.larg = v||0; render(); },"w")]),
+      el("td",{class:"n"},[inputNum(f.alt,"0.01",function(v){ f.alt = v||0; render(); },"w")]),
+      el("td",{},[selectDe(C_FACH, f.mat, function(v){ f.mat = v; f.C = C_FACH[v]; render(); })]),
+      el("td",{class:"n"},[inputNum(f.C,"0.01",function(v){ f.C = v||0; render(); },"w")]),
+      el("td",{class:"n",text:f3(p.f)}),
+      el("td",{class:"n",text:f2(p.Q)}),
+      el("td",{},[btnDel(function(){ S.fachadas.splice(idx,1); render(); })])
+    ]));
+  });
+}
+
+function btnDel(cb){
+  var b = el("button",{class:"mini",title:"Remover",text:"×"});
+  b.addEventListener("click", cb);
+  return b;
+}
+
+function idsDisponiveis(elemAtual){
+  var ids = [];
+  S.telhados.forEach(function(t){ ids.push(t.id); });
+  S.fachadas.forEach(function(f){ ids.push(f.id); });
+  S.elementos.forEach(function(e){ if(e.id !== elemAtual.id) ids.push(e.id); });
+  var usados = elemAtual.fontes.map(function(f){ return f.src; });
+  return ids.filter(function(x){ return usados.indexOf(x) < 0; });
+}
+
+function renderElementos(R){
+  var tb = document.querySelector("#tElementos tbody");
+  tb.innerHTML = "";
+  if(!S.elementos.length){
+    tb.appendChild(el("tr",{},[el("td",{colspan:"8",class:"empty",text:"Nenhum elemento lançado. Comece por uma calha e associe a ela os planos de cobertura."})]));
+    return;
+  }
+  R.elementos.forEach(function(linha, idx){
+    var e = linha.ref;
+
+    var chips = el("div",{class:"chips"});
+    e.fontes.forEach(function(fo, fi){
+      var inp = el("input",{type:"number",step:"1",min:"0",max:"100",value:fo.pct,title:"% da vazão da fonte"});
+      inp.addEventListener("change", function(){ fo.pct = parseFloat(inp.value)||0; render(); });
+      var rm = el("button",{title:"Remover fonte",text:"×"});
+      rm.addEventListener("click", function(){ e.fontes.splice(fi,1); render(); });
+      chips.appendChild(el("span",{class:"chip"},[
+        el("span",{class:"cid",text:fo.src}), inp, el("span",{class:"obs",text:"%"}), rm
+      ]));
+    });
+    var livres = idsDisponiveis(e);
+    if(livres.length){
+      var sel = el("select",{style:"min-width:88px"});
+      sel.appendChild(el("option",{value:"",text:"+ fonte"}));
+      livres.forEach(function(id){ sel.appendChild(el("option",{value:id,text:id})); });
+      sel.addEventListener("change", function(){
+        if(sel.value){ e.fontes.push({src:sel.value, pct:100}); render(); }
+      });
+      chips.appendChild(sel);
+    }
+
+    var param;
+    if(e.tipo === "Condutor Horizontal"){
+      param = el("td",{class:"n"},[inputNum(e.decl,"0.1",function(v){ e.decl = v||0; render(); },"w"),
+                                   el("span",{class:"obs",text:" %"})]);
+    } else if(e.tipo === "Condutor Vertical"){
+      param = el("td",{class:"n"},[inputNum(e.altura,"0.1",function(v){ e.altura = v||0; render(); },"w"),
+                                   el("span",{class:"obs",text:" m"})]);
+    } else {
+      param = el("td",{class:"n obs",text:"h = "+vg(S.hcalha,1)+" cm"});
+    }
+
+    tb.appendChild(el("tr",{},[
+      el("td",{},[el("span",{class:"id",text:e.id})]),
+      el("td",{},[el("span",{class:"obs",text:e.tipo})]),
+      el("td",{},[chips]),
+      param,
+      el("td",{class:"n",text:linha.Q===null?"—":f2(linha.Q)}),
+      el("td",{class:"n",text:linha.dim}),
+      el("td",{},[el("span",{class:"pill "+linha.classe,text:linha.verif}),
+                  linha.obs ? el("div",{class:"obs",text:linha.obs}) : null]),
+      el("td",{},[btnDel(function(){ S.elementos.splice(idx,1); render(); })])
+    ]));
+  });
+}
+
+function renderCenarios(R){
+  var tb = document.querySelector("#tCenarios tbody");
+  tb.innerHTML = "";
+  if(!R.cenarios.length){
+    tb.appendChild(el("tr",{},[el("td",{colspan:"8",class:"empty",text:"Sem superfícies lançadas."})]));
+    return;
+  }
+  R.cenarios.forEach(function(r){
+    tb.appendChild(el("tr",{},[
+      el("td",{},[el("span",{class:"id",text:r.id})]),
+      el("td",{},[el("span",{class:"obs",text:r.tipo})]),
+      el("td",{class:"n",text:r.c.alpha.toFixed(1).replace(".",",")}),
+      el("td",{text:r.c.sentido}),
+      el("td",{class:"n",text:f3(r.c.f)}),
+      el("td",{class:"n",text:f2(r.c.aeq)}),
+      el("td",{class:"n",text:f2(r.c.Q)}),
+      el("td",{},[r.crit ? el("span",{class:"pill ok",text:"adotado"}) : null])
+    ]));
+  });
+}
+
+/* ============ exportação por cópia ============ */
+function tsvResultados(){
+  var R = window.__R, L = [];
+  L.push(["Calcula Área — dimensionamento dos elementos de coleta (NBR 10844)"].join("\t"));
+  L.push(["Data", new Date().toLocaleString("pt-BR")].join("\t"));
+  L.push([]);
+  L.push(["PARÂMETROS"].join("\t"));
+  L.push(["Localidade", S.cidade === "goiania" ? "Goiânia" : "Outra (equação genérica)"].join("\t"));
+  L.push(["T (anos)", S.T].join("\t"));
+  L.push(["t (min)", S.t].join("\t"));
+  L.push(["i (mm/h)", f2(R.i)].join("\t"));
+  L.push(["Coeficiente C no dimensionamento", S.aplicarC ? "aplicado" : "não aplicado (item 5.3.1)"].join("\t"));
+  L.push(["Ação do vento", S.vento ? "considerada" : "não considerada"].join("\t"));
+  L.push(["Declividade (%)", S.decl].join("\t"));
+  L.push(["Altura útil da calha (cm)", S.hcalha].join("\t"));
+  L.push([]);
+  L.push(["COBERTURAS","Área (m²)","Inclinação (°)","Material","C","f crítico","α (°)","Sentido","Área equiv. (m²)","Q (L/min)"].join("\t"));
+  R.telhados.forEach(function(x){
+    L.push([x.ref.id, f2(+x.ref.area), f2(+x.ref.incl), x.ref.mat, f2(+x.ref.C),
+            f3(x.pior.f), f2(x.pior.alpha), x.pior.sentido, f2(x.pior.aeq), f2(x.pior.Q)].join("\t"));
+  });
+  if(R.fachadas.length){
+    L.push([]);
+    L.push(["FACHADAS","Largura (m)","Altura (m)","Área (m²)","Material","C","f","Q (L/min)"].join("\t"));
+    R.fachadas.forEach(function(x){
+      L.push([x.ref.id, f2(+x.ref.larg), f2(+x.ref.alt), f2(x.area), x.ref.mat, f2(+x.ref.C), f3(x.pior.f), f2(x.pior.Q)].join("\t"));
+    });
+  }
+  L.push([]);
+  L.push(["ELEMENTOS","Tipo","Recebe de","Q acum. (L/min)","Dimensão","Verificação","Observação"].join("\t"));
+  R.elementos.forEach(function(x){
+    var fontes = x.ref.fontes.map(function(f){ return f.src + " (" + f.pct + "%)"; }).join(" + ");
+    L.push([x.ref.id, x.ref.tipo, fontes, x.Q===null?"—":f2(x.Q), x.dim, x.verif, x.obs].join("\t"));
+  });
+  L.push([]);
+  L.push(["CENÁRIOS DE CHUVA","Tipo","α (°)","Sentido","f","Área equiv. (m²)","Q (L/min)","Adotado"].join("\t"));
+  R.cenarios.forEach(function(r){
+    L.push([r.id, r.tipo, f2(r.c.alpha), r.c.sentido, f3(r.c.f), f2(r.c.aeq), f2(r.c.Q), r.crit?"sim":""].join("\t"));
+  });
+  return L.join("\n");
+}
+
+function memorial(){
+  var R = window.__R, L = [];
+  L.push("MEMORIAL DE CÁLCULO — ELEMENTOS DE COLETA");
+  L.push("Norma de referência: ABNT NBR 10844:1989.");
+  L.push("");
+  L.push("1. INTENSIDADE PLUVIOMÉTRICA DE PROJETO");
+  if(S.cidade === "goiania"){
+    L.push("Equação IDF de Goiânia: i = 903,0 · T^0,1970 / (t + 13,8)^0,7682");
+  } else {
+    L.push("Equação IDF genérica: i = (a · T^b) / (t + c)^d, com a = "+S.a+", b = "+S.b+", c = "+S.c+", d = "+S.d);
+  }
+  L.push("Tempo de retorno T = " + S.T + " anos (item 5.1.2); duração t = " + S.t + " min (item 5.1.3).");
+  L.push("Intensidade adotada: i = " + f2(R.i) + " mm/h" + (S.manual && S.iManual>0 ? " (valor informado manualmente)." : "."));
+  L.push("");
+  L.push("2. VAZÕES DE PROJETO DAS SUPERFÍCIES");
+  L.push(S.aplicarC
+    ? "Adotou-se Q = i · A · C / 60, com o coeficiente de escoamento aplicado ao dimensionamento."
+    : "Adotou-se Q = i · A / 60, conforme o item 5.3.1, sem coeficiente de escoamento.");
+  if(S.vento){
+    L.push("Ação do vento considerada pelo fator f = cos |α ∓ β| / (cos α · cos β), avaliado nos dois sentidos para cada ângulo ativo, adotando-se o caso mais desfavorável (item 5.1.5).");
+  } else {
+    L.push("Ação do vento não considerada; adotada chuva vertical, f = 1,000.");
+  }
+  R.telhados.forEach(function(x){
+    L.push("  " + x.ref.id + ": A = " + f2(+x.ref.area) + " m², β = " + f2(+x.ref.incl) + "°, " + x.ref.mat +
+           " (C = " + f2(+x.ref.C) + "), f = " + f3(x.pior.f) + " → Q = " + f2(x.pior.Q) + " L/min.");
+  });
+  R.fachadas.forEach(function(x){
+    L.push("  " + x.ref.id + ": A = " + f2(x.area) + " m² (fachada), C = " + f2(+x.ref.C) +
+           ", f = " + f3(x.pior.f) + " → Q = " + f2(x.pior.Q) + " L/min.");
+  });
+  L.push("");
+  L.push("3. DIMENSIONAMENTO DOS ELEMENTOS");
+  L.push("Calhas: Manning-Strickler, seção retangular plena, n = " + vg(nDe(S.matCalha),3) +
+         ", declividade " + vg(S.decl,1) + "%, altura útil " + vg(S.hcalha,1) + " cm.");
+  L.push("Condutores verticais: a NBR 10844 não tabela capacidades; o item 5.6.4 remete aos ábacos da Figura 3. Nas vazões aqui obtidas prevalece o diâmetro interno mínimo de 70 mm do item 5.6.3, atendido pelo DN 75.");
+  L.push("Condutores horizontais: Manning com lâmina a 2/3 do diâmetro (item 5.7.2), n = " + vg(nDe(S.matTubo),3) + ".");
+  R.elementos.forEach(function(x){
+    var fontes = x.ref.fontes.map(function(f){ return f.src + " (" + f.pct + "%)"; }).join(" + ");
+    L.push("  " + x.ref.id + " (" + x.ref.tipo + "), recebe de " + (fontes||"—") +
+           ": Q = " + (x.Q===null?"—":f2(x.Q)+" L/min") + " → " + x.dim + (x.obs ? " [" + x.obs + "]" : ""));
+  });
+  L.push("");
+  L.push("4. HIPÓTESES DECLARADAS");
+  L.push("As calhas são dimensionadas com seção plena, sem borda livre, e não se aplica o coeficiente de majoração da Tabela 1 para saída a menos de 4 m de mudança de direção.");
+  if(S.fachadas.length) L.push("O fator de captação em fachadas, f = sen α, é simplificação assumida, sem respaldo normativo direto.");
+  return L.join("\n");
+}
+
+/* ============ ligação dos controles ============ */
+function bind(id, prop, tipo){
+  var e = document.getElementById(id);
+  function sync(){
+    if(tipo === "bool") e.checked = !!S[prop];
+    else e.value = S[prop];
+  }
+  e.addEventListener(tipo === "bool" ? "change" : "change", function(){
+    S[prop] = tipo === "bool" ? e.checked : (tipo === "num" ? (parseFloat(e.value)||0) : e.value);
+    atualizarVisibilidade();
+    render();
+  });
+  sync();
+  return sync;
+}
+var sincronizadores = [];
+
+function atualizarVisibilidade(){
+  document.getElementById("boxGenerica").style.display = S.cidade === "generica" ? "" : "none";
+  document.getElementById("boxManual").style.display = S.manual ? "" : "none";
+  document.getElementById("boxAng").style.display = S.vento ? "" : "none";
+}
+
+function montarControles(){
+  var sc = document.getElementById("matCalha"), st = document.getElementById("matTubo");
+  sc.innerHTML = ""; st.innerHTML = "";
+  MANNING.forEach(function(m){
+    sc.appendChild(el("option",{value:m.k,text:m.lbl}));
+    st.appendChild(el("option",{value:m.k,text:m.lbl}));
+  });
+  sincronizadores = [
+    bind("cidade","cidade","str"), bind("T","T","num"), bind("t","t","num"),
+    bind("pa","a","num"), bind("pb","b","num"), bind("pc","c","num"), bind("pd","d","num"),
+    bind("manual","manual","bool"), bind("iManual","iManual","num"),
+    bind("vento","vento","bool"),
+    bind("matCalha","matCalha","str"), bind("matTubo","matTubo","str"),
+    bind("decl","decl","num"), bind("hcalha","hcalha","num"),
+    bind("aplicarC","aplicarC","bool")
+  ];
+  [["a1","u1",0],["a2","u2",1],["a3","u3",2]].forEach(function(par){
+    var inp = document.getElementById(par[0]), chk = document.getElementById(par[1]);
+    inp.value = S.angs[par[2]].v; chk.checked = S.angs[par[2]].on;
+    inp.addEventListener("change", function(){ S.angs[par[2]].v = parseFloat(inp.value)||0; render(); });
+    chk.addEventListener("change", function(){ S.angs[par[2]].on = chk.checked; render(); });
+  });
+  sincronizadores.push(function(){
+    document.getElementById("a1").value = S.angs[0].v;
+    document.getElementById("a2").value = S.angs[1].v;
+    document.getElementById("a3").value = S.angs[2].v;
+    document.getElementById("u1").checked = S.angs[0].on;
+    document.getElementById("u2").checked = S.angs[1].on;
+    document.getElementById("u3").checked = S.angs[2].on;
+  });
+}
+function sincronizarTudo(){ sincronizadores.forEach(function(f){ f(); }); atualizarVisibilidade(); }
+
+document.getElementById("btnNbr").addEventListener("click", function(){
+  S.angs = [{v:0,on:true},{v:63.4,on:true},{v:-63.4,on:true}];
+  sincronizarTudo(); render();
+});
+document.getElementById("addTelhado").addEventListener("click", function(){
+  seqT++;
+  S.telhados.push({id:"T-"+String(seqT).padStart(2,"0"), area:0, incl:0, mat:"Fibrocimento", C:0.80});
+  render();
+});
+document.getElementById("addFachada").addEventListener("click", function(){
+  seqF++;
+  S.fachadas.push({id:"F-"+String(seqF).padStart(2,"0"), larg:0, alt:0, mat:"Reboco", C:0.80});
+  render();
+});
+function novoElemento(tipo, prefixo){
+  seqE++;
+  S.elementos.push({id:prefixo+"-"+String(seqE).padStart(2,"0"), tipo:tipo, fontes:[], decl:S.decl, altura:3});
+  render();
+}
+document.getElementById("addCalha").addEventListener("click", function(){ novoElemento("Calha","CA"); });
+document.getElementById("addCV").addEventListener("click", function(){ novoElemento("Condutor Vertical","CV"); });
+document.getElementById("addCH").addEventListener("click", function(){ novoElemento("Condutor Horizontal","CH"); });
+
+document.getElementById("copyRes").addEventListener("click", function(){
+  copiar(tsvResultados(), "Resultados copiados. Cole na planilha.");
+});
+document.getElementById("copyMem").addEventListener("click", function(){
+  copiar(memorial(), "Memorial de cálculo copiado.");
+});
+document.getElementById("btnExemplo").addEventListener("click", function(){
+  S = exemplo(); resequence(); sincronizarTudo(); render(); flash("Exemplo restaurado.");
+});
+document.getElementById("btnLimpar").addEventListener("click", function(){
+  S = vazio(); resequence(); sincronizarTudo(); render(); flash("Projeto limpo.");
+});
+
+/* ============ início ============ */
+S = carregar();
+resequence();
+montarControles();
+atualizarVisibilidade();
+render();
+</script>
+</body>
+</html>

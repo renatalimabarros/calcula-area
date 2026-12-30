@@ -1,0 +1,26 @@
+cff-version: 1.2.0
+message: "Se este programa for utilizado, por favor cite-o conforme abaixo."
+title: "Calcula Área: programa para dimensionamento dos elementos de coleta de sistemas prediais de aproveitamento de águas pluviais"
+abstract: >-
+  Programa para dimensionamento da etapa de coleta de Sistemas Prediais de
+  Aproveitamento de Águas Pluviais (SPAAP) em residências unifamiliares,
+  conforme a ABNT NBR 10844. Calcula a intensidade pluviométrica de projeto por
+  equação IDF, as vazões por plano de cobertura considerando chuva inclinada, e
+  dimensiona calhas, condutores verticais e condutores horizontais. Produto
+  técnico-científico de tese de doutorado sobre a influência das decisões
+  arquitetônicas no desempenho dos SPAAP.
+type: software
+version: 1.0.0
+date-released: "2026-12-30"
+license: MIT
+authors:
+  - family-names: "Barros"
+    given-names: "Renata Lima"
+    affiliation: "Universidade Federal de Goiás"
+    # orcid: "https://orcid.org/0000-0000-0000-0000"
+keywords:
+  - aproveitamento de águas pluviais
+  - instalações prediais
+  - NBR 10844
+  - projeto arquitetônico
+  - dimensionamento hidráulico
